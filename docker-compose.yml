@@ -1,0 +1,105 @@
+services:
+  localstack:
+    image: localstack/localstack:3.8
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: s3,sqs,dynamodb,iam,sts
+      DEBUG: "0"
+      AWS_DEFAULT_REGION: us-east-1
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - localstack_data:/var/lib/localstack
+
+  sftp:
+    image: atmoz/sftp:alpine
+    ports:
+      - "2222:22"
+    # Official entrypoint is /entrypoint. Re-wrap so we can chmod the
+    # bind/volume before sshd starts (alpine scripts in /etc/sftp.d must be +x).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - sh /etc/sftp.d/fix-perms.sh && exec /entrypoint "$@"
+      - --
+    command: partner:pass:1001:100:incoming
+    volumes:
+      - sftp_incoming:/home/partner/incoming
+      - ./scripts/sftp-fix-perms.sh:/etc/sftp.d/fix-perms.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep sshd >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  terraform:
+    image: hashicorp/terraform:1.9
+    working_dir: /workspace
+    volumes:
+      - ./terraform:/workspace
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - terraform init -input=false -backend=false && terraform apply -input=false -auto-approve -var=aws_endpoint=http://localstack:4566
+    depends_on:
+      localstack:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      LOG_LEVEL: info
+      AWS_ENDPOINT: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      LANDING_BUCKET: inbound-landing
+      REPORTS_BUCKET: inbound-reports
+      QUEUE_NAME: inbound-files
+      DLQ_NAME: inbound-files-dlq
+      FILES_TABLE: inbound-file-records
+      WORKER_ENABLED: "true"
+    depends_on:
+      terraform:
+        condition: service_completed_successfully
+      localstack:
+        condition: service_healthy
+
+  bridge:
+    build: .
+    command: ["node", "dist/bridge.js"]
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      AWS_ENDPOINT: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      LANDING_BUCKET: inbound-landing
+      DEFAULT_PARTNER: cedar-wholesale
+      BRIDGE_WATCH_DIR: /incoming
+      BRIDGE_POLL_MS: "1000"
+    volumes:
+      - sftp_incoming:/incoming
+    depends_on:
+      terraform:
+        condition: service_completed_successfully
+      sftp:
+        condition: service_healthy
+
+volumes:
+  localstack_data:
+  sftp_incoming:
