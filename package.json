@@ -1,0 +1,52 @@
+{
+  "name": "inbound-filedrop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Partner CSV intake over SFTP: ingest each file once, reject bad rows with a report, and dead-letter poison files.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "bridge": "tsx src/bridge.ts",
+    "drop": "tsx scripts/drop-file.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:compose": "COMPOSE_TEST=1 vitest run --config vitest.compose.config.ts",
+    "bench": "tsx benchmarks/run.ts",
+    "tf:validate": "terraform -chdir=terraform init -backend=false && terraform -chdir=terraform validate",
+    "scan": "secretlint \"**/*\""
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1178.0",
+    "@aws-sdk/client-s3": "^3.1178.0",
+    "@aws-sdk/client-sqs": "^3.1178.0",
+    "@aws-sdk/lib-dynamodb": "^3.1178.0",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger-ui": "^6.1.5",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.8",
+    "pino": "^10.4.0",
+    "ssh2-sftp-client": "^12.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
+    "@types/node": "^26.6.11",
+    "@types/ssh2-sftp-client": "^9.0.6",
+    "eslint": "^10.15.0",
+    "secretlint": "^14.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

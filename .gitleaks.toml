@@ -1,0 +1,12 @@
+title = "inbound-filedrop"
+
+[allowlist]
+description = "Well-known LocalStack and SFTP demo credentials documented in .env.example"
+regexes = [
+  "AWS_ACCESS_KEY_ID=test",
+  "AWS_SECRET_ACCESS_KEY=test",
+  'access_key\s*=\s*"test"',
+  'secret_key\s*=\s*"test"',
+  "SFTP_PASSWORD=pass",
+  "partner:pass:",
+]
