@@ -1,4 +1,4 @@
-# inbound-filedrop
+# inbound-filedrop: idempotent partner CSV intake over SFTP
 
 A small, production-shaped demo of **Integration Delivery**.
 
