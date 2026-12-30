@@ -88,4 +88,19 @@ describe('ingest processor', () => {
     expect(record?.status).toBe('processed');
     expect(reads).toBe(3);
   });
+
+  it('keeps a failed message on a queue with no explicit DLQ, for SQS redrive', async () => {
+    const ports = createMemoryPorts();
+    delete ports.queue.sendToDlq;
+    let deletes = 0;
+    ports.queue.delete = async () => {
+      deletes += 1;
+    };
+    await ports.objects.put(config.landingBucket, 'cedar-wholesale/poison.bin', Buffer.from('not a csv'));
+    await ports.queue.send({ bucket: config.landingBucket, key: 'cedar-wholesale/poison.bin' });
+
+    await handleAvailableMessages(ports, config, createLogger('silent'));
+
+    expect(deletes).toBe(0);
+  });
 });

@@ -23,14 +23,16 @@ export async function handleAvailableMessages(
         'processed landing object',
       );
       if (record.status === 'failed') {
-        await ports.queue.sendToDlq?.(message.body, record.error ?? 'failed');
+        // No explicit DLQ (SQS): keep the message so the redrive policy moves it there.
+        if (!ports.queue.sendToDlq) continue;
+        await ports.queue.sendToDlq(message.body, record.error ?? 'failed');
       }
       await ports.queue.delete(message.receiptHandle);
       handled += 1;
     } catch (error) {
       logger.warn({ err: error, receiveCount: message.receiveCount }, 'processing attempt failed');
-      if (error instanceof PoisonFileError || message.receiveCount >= 3) {
-        await ports.queue.sendToDlq?.(message.body, error instanceof Error ? error.message : 'failed');
+      if (ports.queue.sendToDlq && (error instanceof PoisonFileError || message.receiveCount >= 3)) {
+        await ports.queue.sendToDlq(message.body, error instanceof Error ? error.message : 'failed');
         await ports.queue.delete(message.receiptHandle);
         handled += 1;
       }
